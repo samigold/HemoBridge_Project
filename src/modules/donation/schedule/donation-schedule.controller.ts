@@ -4,6 +4,7 @@ import { ValidationError, InternalServerError, NotAuthorizedError, NotFoundError
 import { FacilityStaffService } from "src/modules/health-care-facility/facility-staff/facility-staff.service";
 import { USER_ROLE } from "src/shared/constants/user-role.enum";
 import { DonationScheduleCreator, DonationScheduleStatus } from "./model/donation-schedule.record";
+import DonorService from "src/modules/user/donor/donor.service";
 import { ProfileService } from "src/modules/user/profile/profile.service";
 
 // Donors may only act on schedules they are the donor for, staff only on their own facility's
@@ -47,10 +48,6 @@ export const DonationScheduleController = {
                 throw new ValidationError("Required fields missing");
             }
 
-            // always book for the logged in donor, whatever id the client sent
-            const donorProfile = await ProfileService.getProfileByRole({ id: req.user!.id, role: req.user!.role });
-
-            donorId = donorProfile.id;
             createdBy = DonationScheduleCreator.DONOR;
         }
 
@@ -81,6 +78,12 @@ export const DonationScheduleController = {
         // Ensure date is in the future
         if(dateObj <= new Date()) {
             throw new ValidationError("Preferred date must be in the future");
+        }
+
+        if(req.user!.role === USER_ROLE.DONOR) {
+            // always book for the logged in donor, whatever id the client sent
+            const donor = await DonorService.assertCanDonate(req.user!.id, bloodType, dateObj);
+            donorId = donor.id;
         }
 
         const schedule = await DonationScheduleService.create({
@@ -285,7 +288,7 @@ export const DonationScheduleController = {
     assignDonor: async(req: Request, res: Response)=> {
         const { donationScheduleId } = req.params;
         const { preferredDate } = req.body;
-        const { id, role } = req.user!; // from auth middleware
+        const { id } = req.user!; // from auth middleware
 
         if(!preferredDate) throw new ValidationError("Please provide a preferred date");
 
@@ -306,12 +309,14 @@ export const DonationScheduleController = {
             throw new ValidationError("Preferred date must be in the future");
         }
 
-        const donorProfile = await ProfileService.getProfileByRole({id, role })
-        .catch(()=> { throw new InternalServerError("") })
-      
+        const foundSchedule = await DonationScheduleService.findById(donationScheduleId as string);
+        if(!foundSchedule) throw new NotFoundError("Donation schedule not found");
+
+        const donor = await DonorService.assertCanDonate(id, foundSchedule.bloodType, dateObj);
+
         const update = await DonationScheduleService.assignDonor(
             donationScheduleId as string, 
-            donorProfile.id, 
+            donor.id, 
             dateObj
         )
         .catch((error) => {

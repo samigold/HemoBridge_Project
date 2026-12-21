@@ -22,7 +22,8 @@ export const DonorEntity = {
             lastName: record.last_name,
             phoneNumber: record.phone_number,
             bloodType: record.blood_type,
-            isEligible: record.is_eligible,
+            // is_eligible is the general flag; a donor still in their waiting period isn't eligible today
+            isEligible: record.is_eligible && (!record.next_eligible_date || record.next_eligible_date <= new Date()),
             lastDonationDate: record.last_donation_date,
             nextEligibleDate: record.next_eligible_date,
             medicalHistory: record.medical_history,

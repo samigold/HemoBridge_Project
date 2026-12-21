@@ -24,7 +24,7 @@ HemoBridge is a comprehensive solution designed to streamline and enhance health
     ```bash
     npm install
     ```
-4. Create a `.env` file with `MONGO_URI`, `ACCESS_TOKEN_SECRET`, `HOST` and `PORT`. `ACCESS_TOKEN_EXPIRES_IN` (seconds, default 3600) is optional.
+4. Create a `.env` file with `MONGO_URI`, `ACCESS_TOKEN_SECRET`, `HOST` and `PORT`. `ACCESS_TOKEN_EXPIRES_IN` (seconds, default 3600) and `DONATION_INTERVAL_DAYS` (days a donor waits between donations, default 90) are optional.
 5. Build and start the application:
     ```bash
     npm run build

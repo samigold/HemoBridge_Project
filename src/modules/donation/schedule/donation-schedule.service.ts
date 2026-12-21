@@ -3,6 +3,7 @@ import { DonationScheduleEntity } from "./donation-schedule.entity";
 import { DonationScheduleModel } from "./model/donation-schedule.model";
 import { InternalServerError, NotFoundError, ValidationError } from "src/shared/errors";
 import { DonationScheduleCreator, DonationScheduleStatus } from "./model/donation-schedule.record";
+import DonorService from "src/modules/user/donor/donor.service";
 import { BloodInventoryService } from "src/modules/health-care-facility/blood-inventory/blood-inventory.service";
 
 export const DonationScheduleService = {
@@ -255,6 +256,9 @@ export const DonationScheduleService = {
         if (schedule.status !== DonationScheduleStatus.APPROVED){
             throw new ValidationError(`Cannot complete a donation schedule with status: ${schedule.status}. Only Approved schedules can be completed.`);
         }
+
+        // Done first so that if it fails the schedule isn't completed and can be retried
+        if (schedule.donor_id) await DonorService.recordDonation(schedule.donor_id.toString(), new Date());
 
         const filter = { _id: scheduleId };
         const updateObj = { status: DonationScheduleStatus.COMPLETED };
