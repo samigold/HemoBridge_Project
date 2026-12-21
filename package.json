@@ -10,6 +10,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon -r dotenv/config ./src",
     "build": "tsc",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web ci && npm --prefix web run build",
     "start": "node -r module-alias/register dist/src/index.js",
     "create-admin": "tsc && node -r module-alias/register dist/src/scripts/create-admin.js"
   },

@@ -12,6 +12,9 @@ const donorSchema = new mongoose.Schema<DonorRecord>({
     type: String,
     required: true
   },
+  address: {
+    type: String
+  },
   first_name: {
     type: String,
     required: true,

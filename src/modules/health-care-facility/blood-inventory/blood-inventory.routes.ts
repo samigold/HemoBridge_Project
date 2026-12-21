@@ -9,7 +9,8 @@ const BloodInventoryRoutes = express.Router({ mergeParams: true });
 
 BloodInventoryRoutes.get("/", validateSession, BloodInventoryController.fetchAll);
 
-// Update inventory routes - require facility staff access
+// Change inventory routes - require facility staff access
+BloodInventoryRoutes.post('/', validateSession, validateAccess(USER_ROLE.FACILITY_STAFF), BloodInventoryController.create);
 BloodInventoryRoutes.put('/:inventoryId', 
     validateSession, 
     validateAccess(USER_ROLE.FACILITY_STAFF), 

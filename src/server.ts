@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors'; // Import the cors package
@@ -21,6 +23,16 @@ app.use(cors()); // Add this line below the app.use(express.json()) line
 app.use(cookieParser());
 
 app.use('', BaseRouter);
+
+// Serve the built frontend from the same address as the API, so the session cookie just works
+const webRoot = path.resolve(process.cwd(), 'web/dist');
+if (fs.existsSync(webRoot)) {
+    app.use(express.static(webRoot));
+    app.get('*', (req, res, next) => {
+        if (!req.headers.accept?.includes('text/html')) return next();
+        res.sendFile(path.join(webRoot, 'index.html'));
+    });
+}
 
 app.use(errorHandlerMiddleware)
 

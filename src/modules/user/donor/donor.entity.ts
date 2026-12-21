@@ -5,6 +5,7 @@ export interface DonorEntity {
     firstName: string;
     lastName: string;
     phoneNumber: string;
+    address?: string;
     bloodType: DonorBloodTypes; // should be an enum
     isEligible: boolean;
     lastDonationDate: Date;
@@ -21,6 +22,7 @@ export const DonorEntity = {
             firstName: record.first_name,
             lastName: record.last_name,
             phoneNumber: record.phone_number,
+            address: record.address,
             bloodType: record.blood_type,
             // is_eligible is the general flag; a donor still in their waiting period isn't eligible today
             isEligible: record.is_eligible && (!record.next_eligible_date || record.next_eligible_date <= new Date()),

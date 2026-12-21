@@ -16,6 +16,7 @@ const DonorService = {
             first_name: userPayload.first_name,
             last_name: userPayload.last_name,
             phone_number: userPayload.phone_number,
+            address: userPayload.address,
             blood_type: userPayload.blood_type,
             is_eligible: true,
             last_donation_date: null,

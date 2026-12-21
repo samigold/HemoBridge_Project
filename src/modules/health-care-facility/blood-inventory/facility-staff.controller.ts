@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { InternalServerError, ValidationError } from "src/shared/errors";
+import { ConflictError, InternalServerError, ValidationError } from "src/shared/errors";
 import { BloodInventoryService } from "./blood-inventory.service";
 import { FacilityStaffService } from "../facility-staff/facility-staff.service";
 import { DonorBloodTypes } from "src/modules/user/donor/model/donor.record";
@@ -18,6 +18,34 @@ export const BloodInventoryController = {
             success: true,
             message: "Blood inventories retrieved successfully",
             data: inventories
+        });
+    },
+
+    // adds a blood type the facility has no record for yet
+    create: async(req: Request, res: Response)=> {
+        const { facilityId } = req.params;
+        const { bloodType, unitsAvailable } = req.body;
+
+        if(!Object.values(DonorBloodTypes).includes(bloodType)) {
+            throw new ValidationError("Invalid blood type provided");
+        }
+
+        if(!Number.isInteger(unitsAvailable) || unitsAvailable < 0) {
+            throw new ValidationError("Invalid units available provided");
+        }
+
+        await FacilityStaffService.assertBelongsToFacility(req.user!.id, facilityId);
+
+        if(await BloodInventoryService.findByFacilityIdAndBloodType(facilityId, bloodType)) {
+            throw new ConflictError("This blood type already has a stock record, update it instead");
+        }
+
+        const inventory = await BloodInventoryService.create({ facilityId, bloodType, unitsAvailable });
+
+        res.status(201).json({
+            success: true,
+            message: "Blood inventory created successfully",
+            data: inventory
         });
     },
 

@@ -31,9 +31,19 @@ HemoBridge is a comprehensive solution designed to streamline and enhance health
     npm start
     ```
 
+## Frontend
+
+The website is in `web/` (React and Vite). `npm run build:web` builds it, and the API server then serves it from the same address.
+
+To work on it, run the API with `npm run dev` on port 8000, then in a second terminal:
+```bash
+npm --prefix web install
+npm run dev:web
+```
+
 ## Usage
 
-1. Open the application in your browser at `http://localhost:3000`.
+1. Open the application in your browser at `http://localhost:8000`.
 2. Log in or create an account.
 3. Start managing patient data and appointments.
 
