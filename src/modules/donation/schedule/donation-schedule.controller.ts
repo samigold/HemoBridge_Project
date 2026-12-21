@@ -84,6 +84,8 @@ export const DonationScheduleController = {
             // always book for the logged in donor, whatever id the client sent
             const donor = await DonorService.assertCanDonate(req.user!.id, bloodType, dateObj);
             donorId = donor.id;
+
+            await DonationScheduleService.assertNoNearbyBooking([donor.id, req.user!.id], dateObj);
         }
 
         const schedule = await DonationScheduleService.create({
@@ -118,7 +120,7 @@ export const DonationScheduleController = {
             throw new ValidationError(`Invalid donation schedule creator ${Object.values(DonationScheduleCreator).join(", ")}`);
         }
 
-        if(status !== "undefined") {
+        if(status && status !== "undefined") {
             if(!Object.values(DonationScheduleStatus).includes(requestStatus)) {
                 throw new ValidationError("Invalid donation schedule status");
             }
@@ -126,12 +128,14 @@ export const DonationScheduleController = {
 
         // if the user is requesting schedules created by a donor and the user is a donor: query the list by user id.
         // if the user is requesting schedules created by donors and the user is a facility_staff: query the list the facility id.
-        // if the user is requesting schedules created by facility_staff and the user is a donor: query the list by facility id.
+        // if the user is requesting schedules created by facility_staff and the user is a donor: open requests of their blood type, and ones they accepted.
 
-        let donorIds = undefined, facilityId = undefined;
+        let donorIds = undefined, bloodType = undefined, facilityId = undefined;
 
-        if(req.user?.role === USER_ROLE.DONOR && creator === DonationScheduleCreator.DONOR) {
-            donorIds = await getDonorIds(req.user)
+        if(req.user?.role === USER_ROLE.DONOR) {
+            const donor = await DonorService.getByUserId(req.user.id);
+            donorIds = [donor.id, req.user.id];
+            if(creator === DonationScheduleCreator.FACILITY_STAFF) bloodType = donor.bloodType;
         }
 
         if(req.user?.role === USER_ROLE.FACILITY_STAFF) {
@@ -150,6 +154,7 @@ export const DonationScheduleController = {
             status: requestStatus,
             page: Number(page) || 1,
             donorIds,
+            bloodType,
             facilityId
 
         }).catch(()=> { throw new InternalServerError("") })
@@ -162,7 +167,6 @@ export const DonationScheduleController = {
     },
 
     fetchDonorSchedules: async(req: Request, res: Response) => {
-        console.log("ER")
         const { page, status, creator } = req.query;
         const { id, role } = req.user!; // from auth middleware
 
@@ -173,7 +177,7 @@ export const DonationScheduleController = {
             requestCreator = true
         }
 
-        if(status !== "undefined") {
+        if(status && status !== "undefined") {
             if(!Object.values(DonationScheduleStatus).includes(requestStatus)) {
                 throw new ValidationError("Invalid donation schedule status");
             }
@@ -183,7 +187,8 @@ export const DonationScheduleController = {
         .catch(()=> { throw new InternalServerError("") })
 
         const schedules = await DonationScheduleService.findByDonorId({
-            donorId: donorProfile.id,
+            donorIds: [donorProfile.id, id],
+            bloodType: 'bloodType' in donorProfile ? donorProfile.bloodType : undefined,
             page: Number(page) || 1,
             status: requestStatus,
             creator: requestCreator
@@ -313,6 +318,7 @@ export const DonationScheduleController = {
         if(!foundSchedule) throw new NotFoundError("Donation schedule not found");
 
         const donor = await DonorService.assertCanDonate(id, foundSchedule.bloodType, dateObj);
+        await DonationScheduleService.assertNoNearbyBooking([donor.id, id], dateObj);
 
         const update = await DonationScheduleService.assignDonor(
             donationScheduleId as string, 

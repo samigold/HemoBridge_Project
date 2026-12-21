@@ -3,7 +3,8 @@ import { DonationScheduleEntity } from "./donation-schedule.entity";
 import { DonationScheduleModel } from "./model/donation-schedule.model";
 import { InternalServerError, NotFoundError, ValidationError } from "src/shared/errors";
 import { DonationScheduleCreator, DonationScheduleStatus } from "./model/donation-schedule.record";
-import DonorService from "src/modules/user/donor/donor.service";
+import { DonorBloodTypes } from "src/modules/user/donor/model/donor.record";
+import DonorService, { DONATION_INTERVAL_DAYS } from "src/modules/user/donor/donor.service";
 import { BloodInventoryService } from "src/modules/health-care-facility/blood-inventory/blood-inventory.service";
 
 export const DonationScheduleService = {
@@ -57,17 +58,21 @@ export const DonationScheduleService = {
         };
     },
 
-    findByDonorId: async({ page = 1, donorId, status, creator = false }: { donorId: string, page: number, status?: DonationScheduleStatus, creator: boolean}) => {
+    findByDonorId: async({ page = 1, donorIds, bloodType, status, creator = false }: { donorIds: string[], bloodType?: DonorBloodTypes, page: number, status?: DonationScheduleStatus, creator: boolean}) => {
         const pagination = PaginationUtils.calculatePage(page);
         
         let query:any = { };
         if(status && Object.values(DonationScheduleStatus).includes(status)) query.status = status
-        console.log(Object.values(DonationScheduleStatus), status)
         // if the client wants a list of pending schedules 
-        // it translates to schedules without an assigned donor,
-        // only query by donor id if the status is anything but pending
-        if(status !== DonationScheduleStatus.PENDING) query.donor_id = donorId;
-        if(creator) query.created_by = DonationScheduleCreator.DONOR;
+        // it translates to open facility requests of their blood type.
+        // everything else is limited to their own schedules
+        if(status === DonationScheduleStatus.PENDING && !creator) {
+            query.created_by = DonationScheduleCreator.FACILITY_STAFF;
+            if(bloodType) query.blood_type = bloodType;
+        } else {
+            query.donor_id = { $in: donorIds };
+            if(creator) query.created_by = DonationScheduleCreator.DONOR;
+        }
 
         const schedules = await DonationScheduleModel.find(query)
             .populate({
@@ -129,12 +134,20 @@ export const DonationScheduleService = {
         };
     },
 
-    find: async({ creator, status, page, donorIds, facilityId }: {creator: DonationScheduleCreator, status: DonationScheduleStatus, page: number, donorIds?: string[], facilityId?: string})=> {
+    find: async({ creator, status, page, donorIds, bloodType, facilityId }: {creator: DonationScheduleCreator, status: DonationScheduleStatus, page: number, donorIds?: string[], bloodType?: DonorBloodTypes, facilityId?: string})=> {
         const pagination = PaginationUtils.calculatePage(page);
         
         let query:any = { created_by: creator };
         if(status && status.toString() !== 'undefined') query.status = status;
-        if(donorIds) query.donor_id = { $in: donorIds };
+        if(donorIds) {
+            query.$or = [{ donor_id: { $in: donorIds } }];
+            // donors can also see open facility requests of their blood type
+            if(bloodType) query.$or.push({
+                status: DonationScheduleStatus.PENDING,
+                created_by: DonationScheduleCreator.FACILITY_STAFF,
+                blood_type: bloodType
+            });
+        }
         if(facilityId) query.facility_id = facilityId;
 
         const schedules = await DonationScheduleModel.find(query)
@@ -161,6 +174,30 @@ export const DonationScheduleService = {
             currentPage: page,
             totalPages: Math.ceil(total / pagination.results_per_page)
         };
+    },
+
+    // Throws if the donor already has a donation planned within one waiting period of this date
+    assertNoNearbyBooking: async(donorIds: string[], plannedDate: Date)=> {
+        const from = new Date(plannedDate);
+        from.setUTCHours(0, 0, 0, 0);
+        const until = new Date(from);
+        from.setUTCDate(from.getUTCDate() - DONATION_INTERVAL_DAYS + 1);
+        until.setUTCDate(until.getUTCDate() + DONATION_INTERVAL_DAYS);
+
+        const nearby = await DonationScheduleModel.findOne({
+            donor_id: { $in: donorIds },
+            preferred_date: { $gte: from, $lt: until },
+            $or: [
+                // counts even if its date has passed: it may have happened and not been completed yet
+                { status: DonationScheduleStatus.APPROVED },
+                { status: DonationScheduleStatus.PENDING, preferred_date: { $gte: new Date() } }
+            ]
+        });
+
+        if(nearby) {
+            const date = nearby.preferred_date.toISOString().slice(0, 10);
+            throw new ValidationError(`You already have a donation planned for ${date}. Cancel it first, or choose a date at least ${DONATION_INTERVAL_DAYS} days apart`);
+        }
     },
 
     approveSchedule: async(scheduleId: string)=> {

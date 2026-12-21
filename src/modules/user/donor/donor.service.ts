@@ -5,7 +5,7 @@ import { DonorEntity } from "./donor.entity";
 import { InternalServerError, NotFoundError, ValidationError } from "src/shared/errors";
 
 // Days a donor must wait after a completed donation before giving again
-const DONATION_INTERVAL_DAYS = Number(process.env.DONATION_INTERVAL_DAYS) > 0
+export const DONATION_INTERVAL_DAYS = Number(process.env.DONATION_INTERVAL_DAYS) > 0
     ? Number(process.env.DONATION_INTERVAL_DAYS)
     : 90;
 
