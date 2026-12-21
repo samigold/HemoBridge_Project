@@ -41,6 +41,8 @@ npm --prefix web install
 npm run dev:web
 ```
 
+To make a one-page demo that runs on made-up data without a server, run `npm --prefix web run build:demo`. It is written to `web/demo/dist/index.html`.
+
 ## Usage
 
 1. Open the application in your browser at `http://localhost:8000`.

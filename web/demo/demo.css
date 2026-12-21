@@ -1,0 +1,12 @@
+:root { color-scheme: light; }
+body { background: var(--paper); color: var(--ink); }
+.demo-bar { background: var(--ink); color: #fff; padding: .75rem max(1.5rem, calc((100% - 67rem) / 2)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 2rem; }
+.demo-bar p { font-size: .9375rem; line-height: 1.35; }
+.demo-bar div { display: flex; }
+.demo-bar button { min-height: 2.75rem; padding: 0 .9rem; font: 600 1rem/1 "Barlow", sans-serif; color: #fff; background: none; border: 1.5px solid #fff; margin-left: -1.5px; cursor: pointer; }
+.demo-bar button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+@media (max-width: 40rem) {
+  .demo-bar { padding: .75rem 1rem; }
+  .demo-bar div { width: 100%; padding-left: 1.5px; }
+  .demo-bar button { flex: 1; padding: 0 .25rem; }
+}
