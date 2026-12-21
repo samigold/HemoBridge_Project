@@ -1,9 +1,10 @@
 import { Request, Response } from "express";
 import { FacilityService } from "./facility.service";
-import { InternalServerError, NotFoundError, ValidationError } from "src/shared/errors";
+import { ConflictError, InternalServerError, NotAuthorizedError, NotFoundError, ValidationError } from "src/shared/errors";
 import eventBus from "src/shared/events/event-bus";
 import { FACILITY_EVENTS, FacilityCreatedEvent } from "src/shared/events/facility.events";
 import { fetchLocalDB } from "src/shared/helpers/local-db.helper";
+import { UserService } from "src/modules/user/base/user.service";
 import { BloodInventoryService } from "../blood-inventory/blood-inventory.service";
 
 export const FacilityController = {
@@ -35,6 +36,17 @@ export const FacilityController = {
 
             throw new ValidationError("All fields are required");
         }
+
+        const personnelFields = [personnelFirstname, personnelLastname, personnelEmail, personnelPhoneNumber, personnelPassword];
+        if(personnelFields.some(field => typeof field !== "string")) {
+            throw new ValidationError("Personnel details must be text");
+        }
+
+        // The staff account is created after we respond, so a taken email has to be caught here
+        const existingUser = await UserService.fetchByEmail(personnelEmail)
+        .catch(()=> { throw new InternalServerError("There was an error creating facility, please try again") })
+
+        if(existingUser) throw new ConflictError("Email already exist, please choose a new one, or reset your password");
 
         const createdFacilityRecord = await FacilityService.create({
             name: facilityName,
@@ -105,6 +117,11 @@ export const FacilityController = {
     },
 
     createFromLocalDB: async (req: Request, res: Response)=> {
+        // this seeds staff accounts with a publicly known password
+        if(process.env.NODE_ENV === "production") {
+            throw new NotAuthorizedError("Demo data can't be created in production");
+        }
+
         const data = await fetchLocalDB()
         .catch((error)=> {
             console.error("There was an error fetching local db: ", error);

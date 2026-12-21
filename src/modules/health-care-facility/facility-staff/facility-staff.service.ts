@@ -1,4 +1,4 @@
-import { NotFoundError } from "src/shared/errors";
+import { NotAuthorizedError, NotFoundError } from "src/shared/errors";
 import { FacilityStaffEntity } from "./facility-staff.entity";
 import { ICreateFacility } from "./facility-staff.types";
 import { FacilityStaffModel } from "./model/facility-staff.model";
@@ -35,6 +35,15 @@ export const FacilityStaffService = {
         if(!result) throw new NotFoundError("Facility staff not found");
 
         return FacilityStaffEntity.fromRecordToEntity(result)
+    },
+
+    // throws unless the user is a staff member of the given facility
+    assertBelongsToFacility: async function(userId: string, facilityId: string) {
+        const staff = await this.getByUserId(userId);
+
+        if(staff.facilityId !== facilityId) {
+            throw new NotAuthorizedError("You do not have access to this facility");
+        }
     },
 
     findPaginated: async function(facilityId: string, page: number) {

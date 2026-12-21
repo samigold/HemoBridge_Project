@@ -1,10 +1,31 @@
 import { Request, Response } from "express";
 import { DonationScheduleService } from "./donation-schedule.service";
-import { ValidationError, InternalServerError, NotFoundError } from "src/shared/errors";
+import { ValidationError, InternalServerError, NotAuthorizedError, NotFoundError } from "src/shared/errors";
 import { FacilityStaffService } from "src/modules/health-care-facility/facility-staff/facility-staff.service";
 import { USER_ROLE } from "src/shared/constants/user-role.enum";
 import { DonationScheduleCreator, DonationScheduleStatus } from "./model/donation-schedule.record";
 import { ProfileService } from "src/modules/user/profile/profile.service";
+
+// Donors may only act on schedules they are the donor for, staff only on their own facility's
+async function assertCanManageSchedule(user: { id: string, role: USER_ROLE }, scheduleId: string) {
+    const { donorId, facilityId } = await DonationScheduleService.findOwnership(scheduleId);
+
+    if(user.role === USER_ROLE.FACILITY_STAFF) {
+        return FacilityStaffService.assertBelongsToFacility(user.id, facilityId);
+    }
+
+    const donorIds = await getDonorIds(user);
+    if(!donorId || !donorIds.includes(donorId)) {
+        throw new NotAuthorizedError("You do not have access to this donation schedule");
+    }
+}
+
+// Schedules reference the donor's profile id. Older ones took the id from the client,
+// which may have sent the user id instead, so match both.
+async function getDonorIds(user: { id: string, role: USER_ROLE }) {
+    const donorProfile = await ProfileService.getProfileByRole({ id: user.id, role: user.role });
+    return [donorProfile.id, user.id];
+}
 
 export const DonationScheduleController = {
     create: async(req: Request, res: Response) => {
@@ -22,10 +43,14 @@ export const DonationScheduleController = {
 
         if(req.user!.role === USER_ROLE.DONOR) {
             // Validate required fields
-            if(!donorId || !facilityId || !bloodType || !preferredDate) {
+            if(!facilityId || !bloodType || !preferredDate) {
                 throw new ValidationError("Required fields missing");
             }
 
+            // always book for the logged in donor, whatever id the client sent
+            const donorProfile = await ProfileService.getProfileByRole({ id: req.user!.id, role: req.user!.role });
+
+            donorId = donorProfile.id;
             createdBy = DonationScheduleCreator.DONOR;
         }
 
@@ -100,10 +125,10 @@ export const DonationScheduleController = {
         // if the user is requesting schedules created by donors and the user is a facility_staff: query the list the facility id.
         // if the user is requesting schedules created by facility_staff and the user is a donor: query the list by facility id.
 
-        let donorId = undefined, facilityId = undefined;
+        let donorIds = undefined, facilityId = undefined;
 
         if(req.user?.role === USER_ROLE.DONOR && creator === DonationScheduleCreator.DONOR) {
-            donorId = req.user.id
+            donorIds = await getDonorIds(req.user)
         }
 
         if(req.user?.role === USER_ROLE.FACILITY_STAFF) {
@@ -121,7 +146,7 @@ export const DonationScheduleController = {
             creator: requestCreator, 
             status: requestStatus,
             page: Number(page) || 1,
-            donorId,
+            donorIds,
             facilityId
 
         }).catch(()=> { throw new InternalServerError("") })
@@ -221,6 +246,8 @@ export const DonationScheduleController = {
             throw new NotFoundError("Donation schedule can't be approved by a facility if it was not created by a donor");
         }
 
+        await assertCanManageSchedule(req.user!, donationScheduleId);
+
         await DonationScheduleService.approveSchedule(donationScheduleId as string)
         .catch((error)=> { 
            if(error) throw error 
@@ -241,6 +268,8 @@ export const DonationScheduleController = {
       
         if (!foundDonationScheduleRecord) throw new NotFoundError("Donation schedule not found");
       
+        await assertCanManageSchedule(req.user!, donationScheduleId);
+
         const update = await DonationScheduleService.declineSchedule(donationScheduleId as string)
         .catch((error) => {
             if (error) throw error;
@@ -306,6 +335,8 @@ export const DonationScheduleController = {
         .catch(()=>{ throw new InternalServerError("Error finding donation schedule") });
 
         if(!foundDonationScheduleRecord) throw new NotFoundError("Donation schedule not found");
+
+        await assertCanManageSchedule(req.user!, donationScheduleId);
 
         const updatedSchedule = await DonationScheduleService.completeSchedule(donationScheduleId as string)
         .catch((error)=> {

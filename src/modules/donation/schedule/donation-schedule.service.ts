@@ -110,12 +110,30 @@ export const DonationScheduleService = {
         return DonationScheduleEntity.fromRecord(schedule);
     },
 
-    find: async({ creator, status, page, donorId, facilityId }: {creator: DonationScheduleCreator, status: DonationScheduleStatus, page: number, donorId?: string, facilityId?: string})=> {
+    // The raw ids linked to a schedule, for access checks. findById can't be used
+    // for this because it replaces donor_id with the donor's name.
+    findOwnership: async(id: string) => {
+        const schedule = await DonationScheduleModel.findById(id)
+        .select('donor_id facility_id')
+        .catch((error)=> {
+            console.error("Error fetching donation schedule by id:", error);
+            throw new InternalServerError("Failed to fetch donation schedule by id");
+        });
+
+        if(!schedule) throw new NotFoundError("Donation schedule not found");
+
+        return {
+            donorId: schedule.donor_id as string | undefined,
+            facilityId: schedule.facility_id as string
+        };
+    },
+
+    find: async({ creator, status, page, donorIds, facilityId }: {creator: DonationScheduleCreator, status: DonationScheduleStatus, page: number, donorIds?: string[], facilityId?: string})=> {
         const pagination = PaginationUtils.calculatePage(page);
         
         let query:any = { created_by: creator };
         if(status && status.toString() !== 'undefined') query.status = status;
-        if(donorId) query.donor_id = donorId;
+        if(donorIds) query.donor_id = { $in: donorIds };
         if(facilityId) query.facility_id = facilityId;
 
         const schedules = await DonationScheduleModel.find(query)
@@ -167,9 +185,10 @@ export const DonationScheduleService = {
       
         if (!schedule) throw new NotFoundError('Donation schedule not found.');
       
-        // if (schedule.status !== DonationScheduleStatus.PENDING) {
-        //   throw new ValidationError(`Cannot decline a donation schedule with status: ${schedule.status}`);
-        // }
+        // an approved schedule can still be cancelled, but a finished one is final
+        if (schedule.status !== DonationScheduleStatus.PENDING && schedule.status !== DonationScheduleStatus.APPROVED) {
+          throw new ValidationError(`Cannot decline a donation schedule with status: ${schedule.status}`);
+        }
       
         const filter = { _id: scheduleId };
         const updateObj = { 
@@ -202,7 +221,13 @@ export const DonationScheduleService = {
           throw new ValidationError(`Donation request already has a donor`);
         }
         
-        const filter = { _id: scheduleId }
+        // donors can only take up open requests from a facility, not another donor's booking
+        if (schedule.status !== DonationScheduleStatus.PENDING || schedule.created_by !== DonationScheduleCreator.FACILITY_STAFF) {
+          throw new ValidationError("This donation request is not open to donors");
+        }
+
+        // matching on status stops two donors from claiming the same request at once
+        const filter = { _id: scheduleId, status: DonationScheduleStatus.PENDING }
         const updateObj = { 
             $set: {
                 donor_id: userId, 
@@ -217,7 +242,7 @@ export const DonationScheduleService = {
             throw new InternalServerError("");
         })
 
-        if(!record) throw new NotFoundError("There was an error assigning donor to schedule");
+        if(!record) throw new ValidationError("Donation request already has a donor");
 
         return DonationScheduleEntity.fromRecord(record)
     },

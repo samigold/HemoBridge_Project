@@ -162,6 +162,15 @@ HemoBridge is a comprehensive solution designed to streamline and enhance health
     }
     ```
 
+#### Creating an Admin
+Only an admin can register another admin (`POST /users/register/admin`). Create the first one from the command line, with `MONGO_URI` set:
+```bash
+ADMIN_EMAIL=... ADMIN_PASSWORD=... ADMIN_FIRST_NAME=... ADMIN_LAST_NAME=... npm run create-admin
+```
+
+#### Register Facility Staff
+`POST /users/register/facility-staff` requires a logged in admin, or a staff member of the same facility.
+
 ### Health Care Facility Routes
 
 #### Create Facility

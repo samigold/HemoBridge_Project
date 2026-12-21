@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { InternalServerError, ValidationError } from "src/shared/errors";
 import { BloodInventoryService } from "./blood-inventory.service";
+import { FacilityStaffService } from "../facility-staff/facility-staff.service";
 import { DonorBloodTypes } from "src/modules/user/donor/model/donor.record";
 
 export const BloodInventoryController = {
@@ -40,6 +41,8 @@ export const BloodInventoryController = {
         if(unitsAvailable === undefined || isNaN(unitsAvailable) || Number(unitsAvailable) < 0) {
             throw new ValidationError("Invalid units available provided");
         }
+
+        await FacilityStaffService.assertBelongsToFacility(req.user!.id, facilityId);
 
         //check if inventory exists
         const inventoryExists = await BloodInventoryService.findByFacilityIdAndBloodType(facilityId, bloodType as DonorBloodTypes)
