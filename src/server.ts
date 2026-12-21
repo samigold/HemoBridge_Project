@@ -1,5 +1,4 @@
 import express from 'express';
-import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 import cors from 'cors'; // Import the cors package
 import BaseRouter from './modules/main.routes';
@@ -8,7 +7,6 @@ import { dbConn } from './insfrastructure/db/dbConn';
 import "src/shared/events/event.listeners";
 import { errorHandlerMiddleware } from './shared/middleware/error-handler.middleware';
 
-dotenv.config();
 dbConn();
 
 const app = express();

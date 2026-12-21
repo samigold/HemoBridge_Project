@@ -5,8 +5,9 @@ import BloodInventoryRoutes from './blood-inventory/blood-inventory.routes';
 
 const HealthCareFacilityRouter = express.Router();
 
-HealthCareFacilityRouter.use('/facility', FacilityRoutes);
+// before FacilityRoutes, whose '/:page' would otherwise match 'staff'
 HealthCareFacilityRouter.use('/facility/staff', FacilityStaffRoutes);
+HealthCareFacilityRouter.use('/facility', FacilityRoutes);
 HealthCareFacilityRouter.use('/facility/:facilityId/staff', FacilityStaffRoutes);
 HealthCareFacilityRouter.use('/facility/:facilityId/inventory', BloodInventoryRoutes);
 

@@ -60,9 +60,16 @@ export const AuthController = {
 
     // @desc    Logout user
     // @route   POST /auth/logout
-    // @access  Private
+    // @access  Public, so an expired session can still be cleared
     logout: asyncHandler(async (req, res) => {
-        res.clearCookie('session-id');
+        const accessToken = req.cookies['session-id'];
+
+        if(typeof accessToken === "string") {
+            await SessionService.revokeByAccessToken(accessToken)
+            .catch(()=> { throw new InternalServerError("") })
+        }
+
+        res.clearCookie('session-id', { httpOnly: true });
         res.status(200).json({
             success: true,
             message: 'Logged out successfully'

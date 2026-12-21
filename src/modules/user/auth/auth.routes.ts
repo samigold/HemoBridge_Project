@@ -19,6 +19,6 @@ AuthRoutes.post('/login', AuthController.login);
 
 
 
-// AuthRoutes.post('/logout', AuthController.logout);
+AuthRoutes.post('/logout', AuthController.logout);
 applyAsyncHandler(AuthRoutes);
 export default AuthRoutes;

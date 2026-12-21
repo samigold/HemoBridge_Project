@@ -5,7 +5,6 @@ import { FacilityStaffModel } from "./model/facility-staff.model";
 import eventBus from "src/shared/events/event-bus";
 import { FacilityStaffUserCreatedEvent, USER_EVENTS } from "src/shared/events/user.events";
 import { USER_ROLE } from "src/shared/constants/user-role.enum";
-import { FacilityModel } from "../base/model/facility.model";
 import { PaginationUtils } from "src/shared/utils/pagination.utils";
 
 export const FacilityStaffService = {
@@ -60,20 +59,20 @@ export const FacilityStaffService = {
             throw error
         })
 
-        const total = await this.countFacilityStaffs()
+        const total = await this.countFacilityStaffs(facilityId)
         .catch((error)=> { throw error })
 
         return {
             list: createdFacilityRecords.map(record => FacilityStaffEntity.fromRecordToEntity(record)),
             currentPage: page,
-            totalPages: total
+            totalPages: Math.ceil(total / pagination.results_per_page)
         }
     },
 
-    countFacilityStaffs: async()=> {
-        return FacilityModel.countDocuments()
+    countFacilityStaffs: async(facilityId: string)=> {
+        return FacilityStaffModel.countDocuments({ facility_id: facilityId })
         .catch((error)=> { 
-            console.error("There was an error counting facility documents", error);
+            console.error("There was an error counting facility staff", error);
             throw error
         })
     },

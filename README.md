@@ -24,8 +24,10 @@ HemoBridge is a comprehensive solution designed to streamline and enhance health
     ```bash
     npm install
     ```
-4. Start the application:
+4. Create a `.env` file with `MONGO_URI`, `ACCESS_TOKEN_SECRET`, `HOST` and `PORT`. `ACCESS_TOKEN_EXPIRES_IN` (seconds, default 3600) is optional.
+5. Build and start the application:
     ```bash
+    npm run build
     npm start
     ```
 
@@ -172,6 +174,11 @@ ADMIN_EMAIL=... ADMIN_PASSWORD=... ADMIN_FIRST_NAME=... ADMIN_LAST_NAME=... npm 
 `POST /users/register/facility-staff` requires a logged in admin, or a staff member of the same facility.
 
 ### Health Care Facility Routes
+
+#### List Facility Staff
+- `GET /facility/staff?page=1`: staff at your own facility (staff only)
+- `GET /facility/:facilityId/staff?page=1`: staff at a given facility (admins, or its own staff)
+
 
 #### Create Facility
 - **URL**: `/facility`

@@ -47,6 +47,14 @@ export const SessionService = {
         return SessionEntity.fromRecordToEntity(foundSession);
     },
 
+    async revokeByAccessToken(accessToken:string): Promise<void> {
+        await SessionModel.updateOne({ access_token: accessToken }, { $set: { revoked: true } })
+        .catch((error)=> { 
+            console.error("There was an error revoking session \n", error)
+            throw error 
+        })
+    },
+
     async findUserActiveSession(userId:string): Promise<SessionEntity|null> {
         const foundSession = await SessionModel.findOne({ user_id: userId, revoked: false })
         .catch((error)=> { 
